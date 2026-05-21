@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tense Master: AI Oracle Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700;900&family=Noto+Sans+TC:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --chinese-gold: #c6a306; --scholar-red: #9b2c2c; }
+        body { font-family: 'Noto Sans TC', sans-serif; background-color: #0f172a; color: #e2e8f0; min-height: 100vh; }
+        .elegant-card { background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(198, 163, 6, 0.2); border-radius: 1rem; }
+        .btn-scholar { background: linear-gradient(135deg, #c6a306 0%, #a38605 100%); color: #1a1a1a; font-weight: 700; transition: 0.3s; cursor: pointer; }
+        .grade-btn { transition: 0.2s; border: 1px solid rgba(255,255,255,0.05); background: rgba(255,255,255,0.03); color: #94a3b8; }
+        .grade-btn.active { background: var(--scholar-red); color: white; box-shadow: 0 0 10px rgba(155, 44, 44, 0.4); }
+        .mode-btn { transition: 0.2s; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.05); }
+        .mode-btn.active { background: var(--chinese-gold); color: #1a1a1a; }
+        .choice-btn { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); padding: 1rem; border-radius: 0.75rem; width: 100%; transition: 0.15s; }
+        .choice-btn:hover { background: rgba(198, 163, 6, 0.1); border-color: var(--chinese-gold); }
+        .feedback-section { border-left: 2px solid var(--chinese-gold); padding-left: 0.75rem; margin-bottom: 0.5rem; }
+        #ai-panel { transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        .loading-spinner { border: 2px solid rgba(255,255,255,0.1); border-top: 2px solid var(--chinese-gold); border-radius: 50%; width: 16px; height: 16px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div id="ai-panel" class="fixed top-0 right-0 h-full w-full md:w-[400px] z-[110] bg-slate-900 border-l border-amber-500/30 transform translate-x-full shadow-2xl flex flex-col">
+        <div class="p-6 border-b border-white/10 flex justify-between items-center">
+            <h2 class="text-amber-500 font-black text-lg">AI Oracle</h2>
+            <button onclick="toggleAI()" class="text-slate-500">✕</button>
+        </div>
+        <div class="flex-1 p-6 space-y-4">
+            <input type="text" id="ai-query-input" placeholder="輸入問題..." class="w-full bg-black/30 border border-white/10 p-3 rounded-lg text-white">
+            <button onclick="askAI()" class="w-full btn-scholar py-2 rounded-lg">✨ 詢問神諭</button>
+            <div id="ai-response-container" class="hidden p-4 bg-white/5 rounded-xl border border-white/5 relative">
+                <button onclick="speakText(document.getElementById('ai-response-text').innerText)" class="absolute top-2 right-2">🔊</button>
+                <p id="ai-response-text" class="text-sm text-slate-200"></p>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <div class="lg:col-span-8">
+            <header class="flex justify-between items-center mb-6 border-b border-white/10 pb-4">
+                <h1 class="text-xl font-bold text-white">Tense Master <span class="text-amber-500 text-sm">AI PRO</span></h1>
+                <div id="user-info" class="text-right text-xs">
+                    <p id="user-name-display" class="text-white">訪客</p>
+                    <p id="user-high-score" class="text-amber-500">最高: 0</p>
+                </div>
+            </header>
+
+            <div id="main-container" class="elegant-card p-6 min-h-[500px] flex flex-col justify-center">
+                <div id="setup-screen" class="space-y-6">
+                    <div class="grid grid-cols-1 gap-4 max-w-md mx-auto">
+                        <input type="text" id="player-name-input" placeholder="使用者名稱" class="w-full bg-black/30 border border-white/10 p-3 rounded-lg text-white">
+                        <input type="password" id="player-password-input" placeholder="密碼" class="w-full bg-black/30 border border-white/10 p-3 rounded-lg text-white">
+                    </div>
+                    <div class="flex flex-wrap justify-center gap-2">
+                        <button onclick="selectGrade('P1')" id="btn-P1" class="grade-btn px-4 py-2 rounded active">P1</button>
+                        <button onclick="selectGrade('P2')" id="btn-P2" class="grade-btn px-4 py-2 rounded">P2</button>
+                        <button onclick="selectGrade('P3')" id="btn-P3" class="grade-btn px-4 py-2 rounded">P3</button>
+                        <button onclick="selectGrade('P6')" id="btn-P6" class="grade-btn px-4 py-2 rounded">P6</button>
+                    </div>
+                    <div class="flex justify-center gap-4">
+                        <button onclick="selectMode('TENSE')" id="mode-TENSE" class="mode-btn px-6 py-3 rounded-xl active">時態挑戰</button>
+                        <button onclick="selectMode('AI_GEN')" id="mode-AI_GEN" class="mode-btn px-6 py-3 rounded-xl text-amber-500">AI 出題</button>
+                    </div>
+                    <button onclick="startGame()" class="btn-scholar w-full max-w-md mx-auto py-4 rounded-xl block">開始遊戲</button>
+                </div>
+
+                <div id="game-screen" class="hidden space-y-6">
+                    <div class="flex justify-between font-bold">
+                        <span class="text-amber-500 text-2xl">Score: <span id="game-score">0</span></span>
+                        <span class="text-white text-2xl">Time: <span id="game-timer">60</span>s</span>
+                    </div>
+                    <div class="bg-black/40 p-8 rounded-2xl text-center border border-white/5">
+                        <h3 id="question-sentence" class="text-2xl font-bold mb-2"></h3>
+                        <p id="question-translation" class="text-slate-400 italic"></p>
+                    </div>
+                    <div id="choices-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+                    <div id="ai-feedback" class="hidden p-5 bg-amber-500/10 border border-amber-500/20 rounded-xl space-y-3">
+                        <h4 class="text-amber-500 font-bold text-xs uppercase">✨ AI 診斷反饋</h4>
+                        <div id="feedback-content" class="text-xs space-y-2"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="lg:col-span-4">
+            <div class="elegant-card p-6 h-full">
+                <h2 class="text-amber-500 text-xs font-bold uppercase mb-4 border-b border-white/10 pb-2">排行榜 Leaderboard</h2>
+                <div id="leaderboard-list" class="space-y-2"></div>
+            </div>
+        </div>
+    </div>
+
+    <button onclick="toggleAI()" class="fixed bottom-6 right-6 w-14 h-14 bg-amber-500 rounded-full shadow-2xl flex items-center justify-center text-2xl z-[100]">✨</button>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, collection, query, onSnapshot, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Firebase Config (請替換為你的配置)
+        const firebaseConfig = {}; 
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const apiKey = ""; // 填入你的 Gemini API Key
+
+        let currentGrade = 'P1', currentMode = 'TENSE', score = 0, timeLeft = 60, timer = null, currentQ = null;
+        let currentUserData = null;
+
+        const masterBank = {
+            TENSE: {
+                P: [{ s: "She ___ to the park yesterday.", t: "她昨天去了公園。", c: ["go", "goes", "went", "going"], a: "went" }],
+            }
+        };
+
+        window.toggleAI = () => {
+            const panel = document.getElementById('ai-panel');
+            panel.style.transform = panel.style.transform === 'translateX(0%)' ? 'translateX(100%)' : 'translateX(0%)';
+        };
+
+        window.selectGrade = (g) => {
+            currentGrade = g;
+            document.querySelectorAll('.grade-btn').forEach(b => b.classList.toggle('active', b.id === `btn-${g}`));
+        };
+
+        window.selectMode = (m) => {
+            currentMode = m;
+            document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.id === `mode-${m}`));
+        };
+
+        window.startGame = async () => {
+            const name = document.getElementById('player-name-input').value.trim();
+            if(!name) return alert("請輸入名稱");
+            
+            await signInAnonymously(auth);
+            const storageId = btoa(name);
+            const userDoc = doc(db, 'users', storageId);
+            const snap = await getDoc(userDoc);
+            currentUserData = snap.exists() ? snap.data() : { displayName: name, highScore: 0 };
+            if(!snap.exists()) await setDoc(userDoc, currentUserData);
+
+            document.getElementById('setup-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            score = 0; timeLeft = 60;
+            nextQuestion();
+            timer = setInterval(() => {
+                timeLeft--;
+                document.getElementById('game-timer').textContent = timeLeft;
+                if(timeLeft <= 0) endGame(storageId);
+            }, 1000);
+        };
+
+        const nextQuestion = async () => {
+            document.getElementById('ai-feedback').classList.add('hidden');
+            if(currentMode === 'AI_GEN') {
+                document.getElementById('question-sentence').textContent = "AI 正在生成題目...";
+                const prompt = `Generate a JSON English tense question for grade ${currentGrade}: {"s":"sentence with ___","t":"Chinese translation","c":["A","B","C","D"],"a":"correct answer"}`;
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                    method: 'POST', headers: {'Content-Type':'application/json'},
+                    body: JSON.stringify({contents:[{parts:[{text:prompt}]}], generationConfig:{responseMimeType:"application/json"}})
+                });
+                const data = await res.json();
+                currentQ = JSON.parse(data.candidates[0].content.parts[0].text);
+            } else {
+                currentQ = masterBank.TENSE.P[0];
+            }
+            renderQuestion();
+        };
+
+        const renderQuestion = () => {
+            document.getElementById('question-sentence').textContent = currentQ.s;
+            document.getElementById('question-translation').textContent = currentQ.t;
+            const container = document.getElementById('choices-container');
+            container.innerHTML = '';
+            currentQ.c.forEach(choice => {
+                const btn = document.createElement('button');
+                btn.className = 'choice-btn';
+                btn.textContent = choice;
+                btn.onclick = () => {
+                    if(choice === currentQ.a) { score += 10; nextQuestion(); }
+                    else { showAIFeedback(choice); }
+                    document.getElementById('game-score').textContent = score;
+                };
+                container.appendChild(btn);
+            });
+        };
+
+        const showAIFeedback = async (userChoice) => {
+            const fb = document.getElementById('ai-feedback');
+            fb.classList.remove('hidden');
+            const content = document.getElementById('feedback-content');
+            content.innerHTML = "AI 診斷中...";
+            
+            const prompt = `Player chose "${userChoice}" for "${currentQ.s}" (Correct: "${currentQ.a}"). Give 3 sections in Traditional Chinese: 1. Blindspot, 2. Logic, 3. Memory Tip. JSON: {"blindspot":"","logic":"","tip":""}`;
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                method: 'POST', headers: {'Content-Type':'application/json'},
+                body: JSON.stringify({contents:[{parts:[{text:prompt}]}], generationConfig:{responseMimeType:"application/json"}})
+            });
+            const data = await res.json();
+            const ana = JSON.parse(data.candidates[0].content.parts[0].text);
+            content.innerHTML = `<div class="feedback-section"><b>❌ 盲點:</b> ${ana.blindspot}</div><div class="feedback-section"><b>💡 邏輯:</b> ${ana.logic}</div><div class="feedback-section"><b>🚀 貼士:</b> ${ana.tip}</div>`;
+        };
+
+        const endGame = async (id) => {
+            clearInterval(timer);
+            alert("遊戲結束！得分：" + score);
+            await updateDoc(doc(db, 'users', id), { highScore: Math.max(currentUserData.highScore, score) });
+            location.reload();
+        };
+
+        onAuthStateChanged(auth, u => {
+            if(!u) return;
+            onSnapshot(collection(db, 'users'), snap => {
+                const list = document.getElementById('leaderboard-list');
+                list.innerHTML = '';
+                const users = [];
+                snap.forEach(d => users.push(d.data()));
+                users.sort((a,b) => b.highScore - a.highScore).slice(0,5).forEach((u, i) => {
+                    list.innerHTML += `<div class="flex justify-between text-xs p-2 bg-white/5 rounded"><span>${i+1}. ${u.displayName}</span><span>${u.highScore}</span></div>`;
+                });
+            });
+        });
+    </script>
+</body>
+</html>
